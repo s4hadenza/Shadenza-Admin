@@ -17,8 +17,15 @@ export default function AdminLogin({ onLoginSuccess }) {
       const res = await adminApi.login(email, password);
       onLoginSuccess(res.user || { name: "SHADENZA Admin", email, role: "admin" }, false);
     } catch (err) {
-      // If Express backend is unreachable locally, allow Demo Preview Mode
-      if (err.message.includes("Failed to fetch")) {
+      const msg = err?.message || "";
+      const isNetworkDown =
+        err instanceof TypeError ||
+        msg.includes("Failed to fetch") ||
+        msg.includes("Load failed") ||
+        msg.includes("NetworkError");
+
+      // If Express backend is unreachable locally, allow Demo Preview Mode across all browsers (Safari/Chrome/Firefox)
+      if (isNetworkDown) {
         onLoginSuccess(
           {
             name: "SHADENZA Admin",
@@ -28,7 +35,7 @@ export default function AdminLogin({ onLoginSuccess }) {
           true
         );
       } else {
-        setError(err.message || "Invalid admin credentials.");
+        setError(msg || "Invalid admin credentials.");
       }
     } finally {
       setLoading(false);

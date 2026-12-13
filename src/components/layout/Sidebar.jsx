@@ -58,9 +58,11 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
       {/* Brand Header */}
       <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
         <div className="flex items-center gap-2.5 overflow-hidden">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-xs font-extrabold text-white">
-            S
-          </div>
+          <img
+            src="/shadenza-logo.jpg"
+            alt="SHADENZA logo"
+            className="h-8 w-8 shrink-0 rounded-lg border border-white/15 object-cover"
+          />
           {!collapsed && (
             <div className="leading-tight">
               <p className="text-sm font-bold tracking-wider text-white">SHADENZA</p>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Lock, Mail, ShieldCheck, ArrowRight } from "lucide-react";
+import { Lock, Mail, ArrowRight } from "lucide-react";
 import { useAdmin } from "../context/AdminContext";
 import { adminApi } from "../services/api";
 import Modal from "../components/ui/Modal";
@@ -37,9 +37,11 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-[#f8fafc] px-4 py-12">
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
         <div className="text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#0B1220] text-indigo-400">
-            <ShieldCheck className="h-6 w-6" />
-          </div>
+          <img
+            src="/shadenza-logo.jpg"
+            alt="SHADENZA logo"
+            className="mx-auto h-14 w-14 rounded-2xl border border-slate-200 object-cover shadow-sm"
+          />
           <h1 className="mt-4 text-xl font-bold tracking-tight text-slate-900">
             SHADENZA Control Center
           </h1>

@@ -5,7 +5,7 @@ import StatusBadge from "../components/ui/StatusBadge";
 import Modal from "../components/ui/Modal";
 
 export default function ReportsPage() {
-  const { reports, globalSearch, updateReport } = useAdmin();
+  const { reports, dataLoading, dataError, refreshAdminData, globalSearch, updateReport } = useAdmin();
   const [statusFilter, setStatusFilter] = useState("all");
   const [selected, setSelected] = useState(null);
   const [notes, setNotes] = useState("");
@@ -28,7 +28,7 @@ export default function ReportsPage() {
   const openModal = (report) => {
     setSelected(report);
     setNotes(report.resolutionNotes || "");
-    setNextStatus(report.status === "open" ? "investigating" : "resolved");
+    setNextStatus(report.status === "open" ? "reviewed" : "resolved");
   };
 
   const handleSave = (e) => {
@@ -48,8 +48,17 @@ export default function ReportsPage() {
         </p>
       </div>
 
+      {dataError && (
+        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+          <span>{dataError}</span>
+          <button type="button" onClick={refreshAdminData} className="font-semibold underline">
+            Retry
+          </button>
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-1.5">
-        {["all", "open", "investigating", "resolved"].map((st) => (
+        {["all", "open", "reviewed", "resolved", "dismissed"].map((st) => (
           <button
             key={st}
             type="button"
@@ -66,7 +75,16 @@ export default function ReportsPage() {
       </div>
 
       <div className="space-y-3">
-        {filtered.map((r) => (
+        {dataLoading && reports.length === 0 ? (
+          <div className="admin-card p-10 text-center text-xs text-slate-500">
+            Loading reports...
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="admin-card p-10 text-center text-xs text-slate-500">
+            No reports match the selected filter.
+          </div>
+        ) : (
+          filtered.map((r) => (
           <div
             key={r.id}
             className="admin-card flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
@@ -92,7 +110,8 @@ export default function ReportsPage() {
               <Eye className="h-3.5 w-3.5" /> Review &amp; Resolve
             </button>
           </div>
-        ))}
+          ))
+        )}
       </div>
 
       <Modal
@@ -127,12 +146,13 @@ export default function ReportsPage() {
               <label className="block font-semibold text-slate-700">Update Status</label>
               <select
                 value={nextStatus}
+                disabled={selected.status === "resolved" || selected.status === "dismissed"}
                 onChange={(e) => setNextStatus(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none disabled:bg-slate-100"
               >
-                <option value="open">Open</option>
-                <option value="investigating">Investigating</option>
+                <option value="reviewed">Reviewed</option>
                 <option value="resolved">Resolved</option>
+                <option value="dismissed">Dismissed</option>
               </select>
             </div>
 

@@ -1,22 +1,37 @@
 import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { useAdmin } from "../context/AdminContext";
-import { AUTHORIZED_ADMIN_SLOTS } from "../data/mockAdminData";
+import { adminApi } from "../services/api";
 
 export default function AccountPage() {
   const { adminUser, addToast } = useAdmin();
-  const [currentPass, setCurrentPass] = useState("");
-  const [newPass, setNewPass] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-  const handlePasswordUpdate = (e) => {
+  const handlePasswordUpdate = async (e) => {
     e.preventDefault();
-    if (newPass.length < 8) {
-      addToast("New password must be at least 8 characters.", "error");
+    setError("");
+    if (newPassword.length < 8) {
+      setError("New password must be at least 8 characters.");
       return;
     }
-    setCurrentPass("");
-    setNewPass("");
-    addToast("Password update request ready for backend verification.");
+    setSaving(true);
+    try {
+      await adminApi.changePassword(currentPassword, newPassword);
+      setCurrentPassword("");
+      setNewPassword("");
+      addToast("Password updated successfully.");
+    } catch (err) {
+      const msg =
+        err.response?.data?.message ||
+        "Failed to change password. Ensure current password is correct.";
+      setError(msg);
+      addToast(msg, "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -26,7 +41,7 @@ export default function AccountPage() {
           Admin Account &amp; Security
         </h1>
         <p className="mt-0.5 text-xs text-slate-500">
-          Manage your administrator profile and review authorized admin access slots
+          Manage your administrator profile and review authorized admin access policy
         </p>
       </div>
 
@@ -37,7 +52,7 @@ export default function AccountPage() {
             <div className="rounded-lg bg-slate-50 p-3">
               <p className="text-slate-500">Name</p>
               <p className="mt-0.5 font-semibold text-slate-900">
-                {adminUser?.name || "SHADENZA Admin"}
+                {adminUser?.fullName || adminUser?.name || "SHADENZA Admin"}
               </p>
             </div>
             <div className="rounded-lg bg-slate-50 p-3">
@@ -46,31 +61,37 @@ export default function AccountPage() {
                 {adminUser?.email}
               </p>
             </div>
+            <div className="rounded-lg bg-slate-50 p-3">
+              <p className="text-slate-500">Role &amp; Status</p>
+              <p className="mt-0.5 font-semibold capitalize text-slate-900">
+                {adminUser?.role} • {adminUser?.accountStatus || "active"}
+              </p>
+            </div>
           </div>
 
           <h3 className="mt-6 text-xs font-semibold uppercase tracking-wider text-slate-500">
             Authorized Admin Policy (Max 2 Accounts)
           </h3>
-          <div className="mt-3 space-y-2">
-            {AUTHORIZED_ADMIN_SLOTS.map((slot) => (
-              <div
-                key={slot.id}
-                className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-xs"
-              >
-                <div>
-                  <p className="font-semibold text-slate-900">{slot.label}</p>
-                  <p className="text-slate-500">{slot.emailPlaceholder}</p>
-                </div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
-                  <ShieldCheck className="h-3 w-3" /> Configured
-                </span>
-              </div>
-            ))}
+          <div className="mt-3 flex items-center justify-between rounded-lg border border-slate-200 p-3 text-xs">
+            <div>
+              <p className="font-semibold text-slate-900">Backend Allowlist Enforced</p>
+              <p className="text-slate-500">
+                Only explicitly allowlisted administrator accounts can sign in and access admin APIs.
+              </p>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
+              <ShieldCheck className="h-3 w-3" /> Active
+            </span>
           </div>
         </div>
 
         <form onSubmit={handlePasswordUpdate} className="admin-card space-y-4 p-6">
           <h2 className="text-sm font-semibold text-slate-900">Change Password</h2>
+          {error && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+              {error}
+            </div>
+          )}
           <div>
             <label className="block text-xs font-semibold text-slate-700">
               Current Password
@@ -78,28 +99,29 @@ export default function AccountPage() {
             <input
               required
               type="password"
-              value={currentPass}
-              onChange={(e) => setCurrentPass(e.target.value)}
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
               className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
             />
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700">
-              New Password (min 8 chars)
+              New Password (min 8 chars, upper, lower, number, symbol)
             </label>
             <input
               required
               type="password"
-              value={newPass}
-              onChange={(e) => setNewPass(e.target.value)}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
               className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
             />
           </div>
           <button
             type="submit"
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+            disabled={saving}
+            className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
           >
-            Update Password
+            {saving ? "Updating..." : "Update Password"}
           </button>
         </form>
       </div>

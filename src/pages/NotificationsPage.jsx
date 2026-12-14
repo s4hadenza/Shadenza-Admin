@@ -4,7 +4,7 @@ import { Bell, CheckCheck } from "lucide-react";
 import { useAdmin } from "../context/AdminContext";
 
 export default function NotificationsPage() {
-  const { notifications, markNotificationRead, markAllNotificationsRead } = useAdmin();
+  const { notifications, dataLoading, dataError, refreshAdminData, markNotificationRead, markAllNotificationsRead } = useAdmin();
   const [filter, setFilter] = useState("all"); // all | unread
   const navigate = useNavigate();
 
@@ -51,7 +51,19 @@ export default function NotificationsPage() {
       </div>
 
       <div className="admin-card divide-y divide-slate-100">
-        {items.length === 0 ? (
+        {dataError && (
+          <div className="flex items-center justify-between border-b border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+            <span>{dataError}</span>
+            <button type="button" onClick={refreshAdminData} className="font-semibold underline">
+              Retry
+            </button>
+          </div>
+        )}
+        {dataLoading && notifications.length === 0 ? (
+          <div className="py-12 text-center text-xs text-slate-500">
+            Loading notifications...
+          </div>
+        ) : items.length === 0 ? (
           <div className="py-12 text-center text-xs text-slate-500">
             No notifications to display.
           </div>

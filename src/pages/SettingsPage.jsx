@@ -1,7 +1,7 @@
 import { useAdmin } from "../context/AdminContext";
 
 export default function SettingsPage() {
-  const { settings, updatePlatformSettings } = useAdmin();
+  const { settings, dataError, refreshAdminData, updatePlatformSettings } = useAdmin();
 
   const toggles = [
     {
@@ -13,26 +13,30 @@ export default function SettingsPage() {
     {
       key: "organizationRegistrationOpen",
       title: "Organization Registration",
-      desc: "Allow new organizations to submit verification requests.",
-      locked: false,
+      desc: "Always open with mandatory admin verification before publishing.",
+      locked: true,
+      lockedLabel: "ENFORCED",
     },
     {
       key: "autoRequireInternshipReview",
       title: "Mandatory Internship Moderation",
-      desc: "Require admin approval before any internship goes live.",
-      locked: false,
+      desc: "Admin approval is always required by backend policy before internships go live.",
+      locked: true,
+      lockedLabel: "ENFORCED",
     },
     {
       key: "jobsModuleEnabled",
       title: "Jobs Module",
       desc: "Coming Soon — locked until Phase 2 launch.",
       locked: true,
+      lockedLabel: "COMING SOON",
     },
     {
       key: "freelanceModuleEnabled",
       title: "Freelance Module",
       desc: "Coming Soon — locked until Phase 2 launch.",
       locked: true,
+      lockedLabel: "COMING SOON",
     },
   ];
 
@@ -46,6 +50,15 @@ export default function SettingsPage() {
           Administrative controls for registrations, moderation, and module availability
         </p>
       </div>
+
+      {dataError && (
+        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+          <span>{dataError}</span>
+          <button type="button" onClick={refreshAdminData} className="font-semibold underline">
+            Retry
+          </button>
+        </div>
+      )}
 
       <div className="admin-card divide-y divide-slate-100">
         {toggles.map((item) => {
@@ -69,7 +82,7 @@ export default function SettingsPage() {
                     : "bg-slate-200 text-slate-700"
                 }`}
               >
-                {item.locked ? "COMING SOON" : enabled ? "ON" : "OFF"}
+                {item.locked ? item.lockedLabel || "LOCKED" : enabled ? "ON" : "OFF"}
               </button>
             </div>
           );

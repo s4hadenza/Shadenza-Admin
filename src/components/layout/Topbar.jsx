@@ -6,7 +6,6 @@ import { useAdmin } from "../../context/AdminContext";
 export default function Topbar({ onOpenMobile }) {
   const {
     adminUser,
-    isDemoMode,
     globalSearch,
     setGlobalSearch,
     notifications,
@@ -58,14 +57,8 @@ export default function Topbar({ onOpenMobile }) {
       </div>
 
       <div className="flex items-center gap-3">
-        <span
-          className={`hidden rounded-full border px-2.5 py-1 text-[11px] font-semibold sm:inline-flex ${
-            isDemoMode
-              ? "border-amber-200 bg-amber-50 text-amber-700"
-              : "border-emerald-200 bg-emerald-50 text-emerald-700"
-          }`}
-        >
-          {isDemoMode ? "Preview Mode" : "Live API"}
+        <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 sm:inline-flex">
+          Live API
         </span>
 
         {/* Notification Bell */}
@@ -99,7 +92,12 @@ export default function Topbar({ onOpenMobile }) {
                 </button>
               </div>
               <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
-                {notifications.slice(0, 5).map((n) => (
+                {notifications.length === 0 ? (
+                  <p className="px-4 py-6 text-center text-xs text-slate-500">
+                    No notifications yet.
+                  </p>
+                ) : (
+                  notifications.slice(0, 5).map((n) => (
                   <button
                     key={n.id}
                     type="button"
@@ -123,7 +121,8 @@ export default function Topbar({ onOpenMobile }) {
                       <p className="mt-1 text-[10px] text-slate-400">{n.time}</p>
                     </div>
                   </button>
-                ))}
+                ))
+                )}
               </div>
               <div className="border-t border-slate-100 p-2 text-center">
                 <Link
@@ -146,11 +145,11 @@ export default function Topbar({ onOpenMobile }) {
             className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-left hover:bg-slate-50"
           >
             <div className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">
-              {(adminUser?.name || "A")[0]}
+              {(adminUser?.fullName || adminUser?.name || "A")[0]}
             </div>
             <div className="hidden md:block">
               <p className="text-xs font-semibold text-slate-900">
-                {adminUser?.name || "Admin"}
+                {adminUser?.fullName || adminUser?.name || "Admin"}
               </p>
               <p className="text-[10px] text-slate-500">{adminUser?.email}</p>
             </div>

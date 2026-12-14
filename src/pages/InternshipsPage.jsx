@@ -8,11 +8,14 @@ import Pagination from "../components/ui/Pagination";
 const PAGE_SIZE = 5;
 
 export default function InternshipsPage() {
-  const { internships, globalSearch, updateInternshipStatus } = useAdmin();
+  const { internships, dataLoading, dataError, refreshAdminData, globalSearch, updateInternshipStatus } = useAdmin();
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
+  const [reason, setReason] = useState("");
+  const [confirmAction, setConfirmAction] = useState(null);
 
   const q = (search || globalSearch).trim().toLowerCase();
 
@@ -31,6 +34,20 @@ export default function InternshipsPage() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+  const handleRejectSubmit = async (e) => {
+    e.preventDefault();
+    if (!rejectTarget) return;
+    await updateInternshipStatus(rejectTarget.id, "rejected", reason);
+    setRejectTarget(null);
+    setReason("");
+  };
+
+  const handleConfirmAction = async () => {
+    if (!confirmAction) return;
+    await updateInternshipStatus(confirmAction.item.id, confirmAction.status);
+    setConfirmAction(null);
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -42,9 +59,18 @@ export default function InternshipsPage() {
         </p>
       </div>
 
+      {dataError && (
+        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+          <span>{dataError}</span>
+          <button type="button" onClick={refreshAdminData} className="font-semibold underline">
+            Retry
+          </button>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5">
-          {["all", "pending", "published", "unpublished", "paused", "closed"].map((st) => (
+          {["all", "pending_review", "published", "paused", "closed", "rejected"].map((st) => (
             <button
               key={st}
               type="button"
@@ -91,7 +117,20 @@ export default function InternshipsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {paginated.map((item) => (
+              {dataLoading && internships.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-10 text-center text-slate-500">
+                    Loading internships...
+                  </td>
+                </tr>
+              ) : paginated.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-10 text-center text-slate-500">
+                    No internships match the selected filter.
+                  </td>
+                </tr>
+              ) : (
+                paginated.map((item) => (
                 <tr key={item.id} className="hover:bg-slate-50/70">
                   <td className="px-4 py-3.5">
                     <p className="font-semibold text-slate-900">{item.title}</p>
@@ -117,7 +156,7 @@ export default function InternshipsPage() {
                       >
                         <Eye className="h-3.5 w-3.5" /> Review
                       </button>
-                      {item.status !== "published" && (
+                      {item.status !== "published" && item.status !== "closed" && item.status !== "rejected" && (
                         <button
                           type="button"
                           onClick={() => updateInternshipStatus(item.id, "published")}
@@ -126,28 +165,42 @@ export default function InternshipsPage() {
                           Publish
                         </button>
                       )}
+                      {item.status === "pending_review" && (
+                        <button
+                          type="button"
+                          onClick={() => setRejectTarget(item)}
+                          className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 font-semibold text-rose-700 hover:bg-rose-100"
+                        >
+                          Reject
+                        </button>
+                      )}
                       {item.status === "published" && (
                         <button
                           type="button"
-                          onClick={() => updateInternshipStatus(item.id, "unpublished")}
-                          className="rounded-lg border border-slate-200 px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100"
-                        >
-                          Unpublish
-                        </button>
-                      )}
-                      {item.status !== "paused" && item.status !== "closed" && (
-                        <button
-                          type="button"
-                          onClick={() => updateInternshipStatus(item.id, "paused")}
+                          onClick={() =>
+                            setConfirmAction({
+                              item,
+                              status: "paused",
+                              title: "Pause Internship",
+                              message: `Pause "${item.title}"? Students will not see it publicly while paused.`,
+                            })
+                          }
                           className="rounded-lg border border-slate-200 px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100"
                         >
                           Pause
                         </button>
                       )}
-                      {item.status !== "closed" && (
+                      {item.status !== "closed" && item.status !== "rejected" && (
                         <button
                           type="button"
-                          onClick={() => updateInternshipStatus(item.id, "closed")}
+                          onClick={() =>
+                            setConfirmAction({
+                              item,
+                              status: "closed",
+                              title: "Close Internship",
+                              message: `Close "${item.title}" permanently? Closed internships cannot be reopened.`,
+                            })
+                          }
                           className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 font-semibold text-rose-700 hover:bg-rose-100"
                         >
                           Close
@@ -156,7 +209,8 @@ export default function InternshipsPage() {
                     </div>
                   </td>
                 </tr>
-              ))}
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -190,11 +244,33 @@ export default function InternshipsPage() {
                 <p className="text-slate-500">Duration</p>
                 <p className="mt-0.5 font-semibold text-slate-900">{selected.duration}</p>
               </div>
+              <div className="rounded-lg bg-slate-50 p-3">
+                <p className="text-slate-500">Openings</p>
+                <p className="mt-0.5 font-semibold text-slate-900">{selected.openings}</p>
+              </div>
+              <div className="rounded-lg bg-slate-50 p-3">
+                <p className="text-slate-500">Deadline</p>
+                <p className="mt-0.5 font-semibold text-slate-900">{selected.applicationDeadline || "N/A"}</p>
+              </div>
+              <div className="rounded-lg bg-slate-50 p-3">
+                <p className="text-slate-500">Category</p>
+                <p className="mt-0.5 font-semibold text-slate-900">{selected.category}</p>
+              </div>
             </div>
             <div>
               <p className="font-semibold text-slate-700">Role Description</p>
               <p className="mt-1 leading-relaxed text-slate-600">{selected.description}</p>
             </div>
+            {selected.responsibilities?.length > 0 && (
+              <div>
+                <p className="font-semibold text-slate-700">Responsibilities</p>
+                <ul className="mt-1 list-disc space-y-1 pl-4 text-slate-600">
+                  {selected.responsibilities.map((r, idx) => (
+                    <li key={idx}>{r}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div>
               <p className="font-semibold text-slate-700">Required Skills</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -210,6 +286,65 @@ export default function InternshipsPage() {
             </div>
           </div>
         )}
+      </Modal>
+      <Modal
+        open={Boolean(rejectTarget)}
+        onClose={() => setRejectTarget(null)}
+        title="Reject Internship"
+        subtitle={rejectTarget ? `Provide a rejection reason for ${rejectTarget.title}` : ""}
+      >
+        <form onSubmit={handleRejectSubmit} className="space-y-4">
+          <textarea
+            required
+            rows={3}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="e.g. Role description or stipend details are incomplete."
+            className="w-full rounded-lg border border-slate-200 p-3 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setRejectTarget(null)}
+              className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+            >
+              Confirm Rejection
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        title={confirmAction?.title}
+        subtitle={confirmAction?.item?.organizationName}
+      >
+        <div className="space-y-4 text-xs">
+          <p className="text-slate-700">{confirmAction?.message}</p>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setConfirmAction(null)}
+              className="rounded-lg border border-slate-200 px-4 py-2 font-medium text-slate-700"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmAction}
+              className="rounded-lg bg-rose-600 px-4 py-2 font-semibold text-white hover:bg-rose-700"
+            >
+              Confirm
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

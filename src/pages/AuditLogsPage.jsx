@@ -6,7 +6,7 @@ import Pagination from "../components/ui/Pagination";
 const PAGE_SIZE = 8;
 
 export default function AuditLogsPage() {
-  const { auditLogs, globalSearch } = useAdmin();
+  const { auditLogs, dataLoading, dataError, refreshAdminData, globalSearch } = useAdmin();
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
@@ -54,6 +54,14 @@ export default function AuditLogsPage() {
       </div>
 
       <div className="admin-card overflow-hidden">
+        {dataError && (
+          <div className="flex items-center justify-between border-b border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+            <span>{dataError}</span>
+            <button type="button" onClick={refreshAdminData} className="font-semibold underline">
+              Retry
+            </button>
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -65,7 +73,20 @@ export default function AuditLogsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {paginated.map((log) => (
+              {dataLoading && auditLogs.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-10 text-center text-slate-500">
+                    Loading audit logs...
+                  </td>
+                </tr>
+              ) : paginated.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-10 text-center text-slate-500">
+                    No audit logs match the search query.
+                  </td>
+                </tr>
+              ) : (
+                paginated.map((log) => (
                 <tr key={log.id} className="hover:bg-slate-50/70">
                   <td className="px-4 py-3.5 font-medium text-slate-900">
                     {log.adminEmail}
@@ -76,7 +97,8 @@ export default function AuditLogsPage() {
                   <td className="px-4 py-3.5 text-slate-700">{log.targetRecord}</td>
                   <td className="px-4 py-3.5 text-slate-500">{log.timestamp}</td>
                 </tr>
-              ))}
+                ))
+              )}
             </tbody>
           </table>
         </div>

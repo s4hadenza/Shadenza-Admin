@@ -1,7 +1,38 @@
 import axios from "axios";
 
-const API_BASE =
-  import.meta.env.VITE_API_URL || "http://localhost:5000/api/v1";
+const RAW_API_BASE = (
+  import.meta.env.VITE_API_URL || "https://shadenza-backend.onrender.com/api/v1"
+)
+  .trim()
+  .replace(/\/+$/, "");
+
+const API_BASE = RAW_API_BASE.endsWith("/api/v1")
+  ? RAW_API_BASE
+  : `${RAW_API_BASE}/api/v1`;
+
+const ADMIN_TOKEN_KEY = "shadenza_admin_access_token";
+
+export function getAdminAccessToken() {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.localStorage.getItem(ADMIN_TOKEN_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function setAdminAccessToken(token) {
+  if (typeof window === "undefined") return;
+  try {
+    if (token) {
+      window.localStorage.setItem(ADMIN_TOKEN_KEY, token);
+    } else {
+      window.localStorage.removeItem(ADMIN_TOKEN_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export const apiClient = axios.create({
   baseURL: API_BASE,
@@ -9,7 +40,15 @@ export const apiClient = axios.create({
   headers: {
     "Content-Type": "application/json",
   },
-  timeout: 10000,
+  timeout: 60000,
+});
+
+apiClient.interceptors.request.use((config) => {
+  const token = getAdminAccessToken();
+  if (token && !config.headers.Authorization) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
 });
 
 let refreshPromise = null;
@@ -29,17 +68,31 @@ apiClient.interceptors.response.use(
       url.includes("/auth/verify-reset-otp") ||
       url.includes("/auth/reset-password");
 
-    if (status === 401 && originalRequest && !originalRequest._retry && !isAuthRoute) {
+    if (
+      status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !isAuthRoute &&
+      getAdminAccessToken()
+    ) {
       originalRequest._retry = true;
       try {
         if (!refreshPromise) {
-          refreshPromise = apiClient.post("/auth/refresh").finally(() => {
-            refreshPromise = null;
-          });
+          refreshPromise = apiClient
+            .post("/auth/refresh")
+            .then((res) => {
+              const nextToken = res?.data?.data?.accessToken;
+              if (nextToken) setAdminAccessToken(nextToken);
+              return res;
+            })
+            .finally(() => {
+              refreshPromise = null;
+            });
         }
         await refreshPromise;
         return apiClient(originalRequest);
       } catch (refreshError) {
+        setAdminAccessToken("");
         return Promise.reject(refreshError);
       }
     }
@@ -50,8 +103,12 @@ apiClient.interceptors.response.use(
 
 export const adminApi = {
   // Auth
-  login: (email, password) =>
-    apiClient.post("/auth/login", { email, password }).then((r) => r.data),
+  login: async (email, password) => {
+    const res = await apiClient.post("/auth/login", { email, password });
+    const token = res?.data?.data?.accessToken;
+    if (token) setAdminAccessToken(token);
+    return res.data;
+  },
   forgotPassword: (email) =>
     apiClient.post("/auth/forgot-password", { email }).then((r) => r.data),
   verifyResetOtp: (email, otp) =>
@@ -59,7 +116,14 @@ export const adminApi = {
   resetPassword: ({ token, newPassword }) =>
     apiClient.post("/auth/reset-password", { token, newPassword }).then((r) => r.data),
   me: () => apiClient.get("/admin/auth/me").then((r) => r.data),
-  logout: () => apiClient.post("/auth/logout").then((r) => r.data),
+  logout: async () => {
+    try {
+      const res = await apiClient.post("/auth/logout");
+      return res.data;
+    } finally {
+      setAdminAccessToken("");
+    }
+  },
   changePassword: (currentPassword, newPassword) =>
     apiClient
       .post("/auth/change-password", { currentPassword, newPassword })
